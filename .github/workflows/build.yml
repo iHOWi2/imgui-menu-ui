@@ -39,8 +39,21 @@ jobs:
           (yes || true) | "$SDKM" --licenses > /dev/null
           "$SDKM" "platforms;android-34" "build-tools;34.0.0" "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION" 2>&1 | tee -a build.log
 
-      - name: Fetch dependencies (Dear ImGui + font)
+      - name: Fetch dependencies (Dear ImGui, stb_image, font, pictures)
         run: bash scripts/fetch_deps.sh 2>&1 | tee -a build.log
+
+      # The pictures come from third-party sites. Once downloaded they are committed,
+      # so later builds do not depend on those sites staying up.
+      - name: Keep downloaded pictures in the repository
+        run: |
+          git add app/src/main/assets/img
+          if git diff --cached --quiet; then
+            echo "Pictures are already in the repository"
+          else
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -qm "Add downloaded pictures"
+            git push origin HEAD:main || echo "::warning::Could not push the pictures, the next build will try again"
+          fi
 
       - name: Build release APK
         run: gradle --no-daemon --stacktrace assembleRelease 2>&1 | tee -a build.log
@@ -54,6 +67,7 @@ jobs:
           mkdir -p dist
           cp "$APK" "dist/ImGuiMenu-${TAG}.apk"
           ls -la dist
+          unzip -l "dist/ImGuiMenu-${TAG}.apk" | grep -E "assets/|\.so$" | tee -a build.log
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
@@ -75,17 +89,17 @@ jobs:
             gh release delete "$OLD" --yes --cleanup-tag || true
           done
 
-      - name: Save build log on failure
-        if: failure()
+      - name: Save build log
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p /tmp/ci
-          if [ -f build.log ]; then tail -n 300 build.log > /tmp/ci/build.log; else echo "no build.log" > /tmp/ci/build.log; fi
+          if [ -f build.log ]; then grep -vE "^\s+at |^\s*\.\.\. [0-9]+ more" build.log | tail -n 250 > /tmp/ci/build.log; else echo "no build.log" > /tmp/ci/build.log; fi
           cd /tmp/ci
           git init -q -b ci-logs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add build.log
-          git commit -qm "Build log for run ${GITHUB_RUN_NUMBER}"
+          git commit -qm "Build log for run ${GITHUB_RUN_NUMBER} (${{ job.status }})"
           git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs

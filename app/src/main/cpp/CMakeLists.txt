@@ -5,8 +5,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(IMGUI_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui)
-if(NOT EXISTS ${IMGUI_DIR}/imgui.h)
-    message(FATAL_ERROR "Dear ImGui not found in ${IMGUI_DIR}. Run scripts/fetch_deps.sh first.")
+set(STB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/stb)
+if(NOT EXISTS ${IMGUI_DIR}/imgui.h OR NOT EXISTS ${STB_DIR}/stb_image.h)
+    message(FATAL_ERROR "Dear ImGui or stb_image.h not found in third_party. Run scripts/fetch_deps.sh first.")
 endif()
 
 set(GLUE_DIR ${ANDROID_NDK}/sources/android/native_app_glue)
@@ -14,6 +15,7 @@ set(GLUE_DIR ${ANDROID_NDK}/sources/android/native_app_glue)
 add_library(imguimenu SHARED
     main.cpp
     menu.cpp
+    imgload.cpp
     ${IMGUI_DIR}/imgui.cpp
     ${IMGUI_DIR}/imgui_draw.cpp
     ${IMGUI_DIR}/imgui_tables.cpp
@@ -26,6 +28,7 @@ add_library(imguimenu SHARED
 target_include_directories(imguimenu PRIVATE
     ${IMGUI_DIR}
     ${IMGUI_DIR}/backends
+    ${STB_DIR}
     ${GLUE_DIR}
 )
 
